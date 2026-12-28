@@ -8,6 +8,8 @@ import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {App} from '@capacitor/app';
 import {VOICE} from './voice.js';
+import {MODELS} from './models.js';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 // ---------- shell basics ----------
 const $=id=>document.getElementById(id);
@@ -153,6 +155,28 @@ function roadside(edge,speedOf){terrain3d(edge+1.5,70,120,0x101736,0x1d2a52);con
 function floaters(c,n=22,follow=false){const g=group();const list=[];for(let i=0;i<n;i++){const m=mesh(i%2?'gem':'ball',c,R(.3,1.1),R(.3,1.1),R(.3,1.1),R(-22,22),R(-6,18),R(-34,-18),g);m.castShadow=m.receiveShadow=false;list.push({m,p:R(0,6),y:m.position.y})}
   anims.push((dt,t)=>{if(follow)g.position.set(focus.x,focus.y,focus.z);for(const o of list){o.m.rotation.y+=dt*.5;o.m.position.y=o.y+Math.sin(t+o.p)*.8}})}
 
+
+// ---------- Blender GLB models (hero + supercar), procedural fallback stays ----------
+const modelCache={},modelWait={hero:[],car:[]};
+function loadModel(name,cb){
+  if(modelCache[name]){cb(modelCache[name]);return}
+  modelWait[name].push(cb);
+  if(modelWait[name].length>1)return;
+  try{
+    const bin=atob(MODELS[name]),buf=new ArrayBuffer(bin.length),u=new Uint8Array(buf);
+    for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    new GLTFLoader().parse(buf,'',gltf=>{modelCache[name]=gltf.scene;modelWait[name].splice(0).forEach(f=>f(gltf.scene))},
+      ()=>{modelWait[name].length=0});
+  }catch{modelWait[name].length=0}
+}
+function cloneModel(name,color){
+  const src=modelCache[name];if(!src)return null;
+  const o=src.clone(true);
+  o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;
+    if(m.material?.name==='Jacket'){m.material=m.material.clone();m.material.color=new T.Color(color)}}});
+  return o;
+}
+
 // ---------- PHOTO characters: real adult heroes cropped from the sheet, in-game ----------
 // Sheet layout (assets/media/hero-characters.jpg): 6 heroes in a row, top section.
 const PHOTO_X=[.371,.479,.582,.685,.788,.898];
@@ -194,6 +218,9 @@ function runner(c){
   const shadow=new T.Mesh(new T.CircleGeometry(.52,24),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.38,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.03;shadow.scale.y=.55;g.add(shadow);
   photo.userData.onReady=()=>{hip.visible=false};
+  let bl=null,blLimbs={};
+  loadModel('hero',()=>{bl=cloneModel('hero',c);if(!bl)return;bl.scale.setScalar(.92);g.add(bl);hip.visible=false;
+    for(const n of['ArmL','ArmR','LegL','LegR'])blLimbs[n]=bl.getObjectByName(n)});
   mesh('box',0x1b1f32,.72,.28,.44,0,.02,0,hip);
   mesh('box',c,.78,.72,.48,0,.44,0,torso);
   mesh('box',0x1b1f32,.36,.52,.52,0,.44,0,torso);
@@ -214,7 +241,10 @@ function runner(c){
     la.el.rotation.x=-.6;ra.el.rotation.x=-.6;
     torso.rotation.x=air?.12:.18;torso.rotation.y=air?0:s*.12;
     hip.position.y=air?.86:.82+Math.abs(Math.cos(t*14))*.08;
-    photo.position.y=1.24+(air?.16:Math.abs(Math.cos(t*14))*.1);photo.material.rotation=air?-.07:Math.sin(t*14)*.055;
+    photo.position.y=1.24+(air?.16:Math.abs(Math.cos(t*14))*.1);
+    if(bl){bl.position.y=air?.12:Math.abs(Math.cos(t*14))*.07;
+      if(blLimbs.ArmL)blLimbs.ArmL.rotation.x=air?-2.2:-a*.9;if(blLimbs.ArmR)blLimbs.ArmR.rotation.x=air?-2.2:a*.9;
+      if(blLimbs.LegL)blLimbs.LegL.rotation.x=a;if(blLimbs.LegR)blLimbs.LegR.rotation.x=-a}photo.material.rotation=air?-.07:Math.sin(t*14)*.055;
     const sq=air?1.04:1-Math.abs(Math.cos(t*14))*.045;photo.scale.set(1.85/Math.sqrt(sq),2.55*sq,1);
   };
   g.pose=(mode,t=0)=>{
@@ -228,6 +258,9 @@ function runner(c){
     else if(mode==='stun'){torso.rotation.x=-.35;la.sh.rotation.x=-.5;ra.sh.rotation.x=-.5;la.el.rotation.x=-.3;ra.el.rotation.x=-.3}
     photo.position.y=1.24+Math.abs(b)*.5-(mode==='block'?.15:0);photo.material.rotation=mode==='punch'?.16:mode==='dodge'?-.22:mode==='stun'?-.3:Math.sin(t*6)*.03;
     const ps=mode==='punch'?1.09:mode==='block'?.93:1;photo.scale.set(1.85*ps,2.55*ps,1);
+    if(bl){if(blLimbs.ArmR)blLimbs.ArmR.rotation.x=mode==='punch'?-1.7:-1.05;
+      if(blLimbs.ArmL)blLimbs.ArmL.rotation.x=mode==='block'?-1.6:-1.05;
+      if(blLimbs.LegL)blLimbs.LegL.rotation.x=-.18;if(blLimbs.LegR)blLimbs.LegR.rotation.x=.22}
   };
   return g;
 }
@@ -252,7 +285,7 @@ function superCar(c,x,z,player){
   for(const a of[-.46,.46]){
     const hl=new T.Mesh(GEO.box,new T.MeshBasicMaterial({color:0xfff3b0}));hl.scale.set(.34,.13,.06);hl.position.set(a,.5,-1.92);g.add(hl);
     const tl=new T.Mesh(GEO.box,new T.MeshBasicMaterial({color:0xff2244}));tl.scale.set(.38,.12,.06);tl.position.set(a,.56,1.37);g.add(tl)}
-  const glow=new T.Mesh(new T.PlaneGeometry(2.1,3.5),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false}));
+  const glow=new T.Mesh(new T.PlaneGeometry(2.1,3.5),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.12,blending:T.AdditiveBlending,depthWrite:false}));
   glow.rotation.x=-Math.PI/2;glow.position.y=.04;g.add(glow);
   const flame=mesh('cone',0x35c4ff,.55,1.7,.55,0,.42,2.15,g);flame.rotation.x=Math.PI/2;
   flame.material=new T.MeshBasicMaterial({color:0x35c4ff,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false});flame.visible=false;
@@ -262,6 +295,12 @@ function superCar(c,x,z,player){
   if(player){g.scale.setScalar(1.22);const drv=photoSprite(skin,true,.95,.95);drv.position.set(0,1.3,.34);g.add(drv);
     const light=new T.PointLight(0x9fd8ff,7,9);light.position.set(0,.7,-2.4);g.add(light)}
   anims.push(dt=>{for(const w of wheels)w.rotation.x-=dt*16});
+  loadModel('car',()=>{const bc=cloneModel('car',c);if(!bc)return;
+    // hide procedural body parts, keep glow/flame/driver/light
+    for(const ch of[...g.children])if(ch!==glow&&ch!==flame&&ch!==flame2&&ch.type!=='Sprite'&&ch.type!=='PointLight')ch.visible=false;
+    bc.rotation.y=Math.PI;g.add(bc);
+    const bw=[];bc.traverse(o=>{if(o.name==='Wheel')bw.push(o)});
+    anims.push(dt=>{for(const w of bw)w.rotation.x+=dt*16})});
   return g;
 }
 

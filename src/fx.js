@@ -48,12 +48,12 @@ export function navigation(size,walls){
   const r=generateSoloNavMesh(pos,ind,{cs:.25,ch:.2,walkableRadius:2,walkableHeight:5,walkableClimb:1});
   if(!r.success)return null;
   const q=new NavMeshQuery(r.navMesh);
-  return{path(a,b){const res=q.computePath({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z});return res.success?res.path:[]},destroy(){q.destroy();r.navMesh.destroy()}};
+  let dead=false;return{path(a,b){if(dead)return[];const res=q.computePath({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z});return res.success?res.path:[]},destroy(){if(dead)return;dead=true;q.destroy();r.navMesh.destroy()}};
 }
 
 // ---------- Effekseer ----------
 let efk, ctx; const effects={};
-function setupEffekseer(renderer){return new Promise(done=>{
+function setupEffekseer(renderer){return new Promise(resolve=>{let settled=false;const done=()=>{if(!settled){settled=true;resolve()}};
   const E=window.effekseer;if(!E)return done();
   E.initRuntime('fx/effekseer.wasm',()=>{
     ctx=E.createContext();ctx.init(renderer.getContext());ctx.setRestorationOfStatesFlag(false);efk=ctx;

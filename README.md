@@ -1,6 +1,8 @@
 # Infinity Arcade 3D
 Offline 3D arcade: 18 endless games (racing, fighting, survival, brain) with Jolt, Recast, Effekseer + Infinity Run (three.js + Capacitor).
 
+**Adult Edition:** animated app-open intro with Infinity logo, dark neon menu, and adult hero jacket skins (Sunny, Mint, Rose, Sky, Violet, Snow). Intro is inline SVG/CSS, so the game still works fully offline.
+
 ## Test APK
 GitHub → Actions → "Android build" → latest run → Artifacts → `test-apk`. Unzip, install `app-debug.apk` on an Android phone.
 

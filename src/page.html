@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="hi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Infinity Arcade 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Infinity Arcade 3D — Adult Edition</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{height:100%;overflow:hidden;background:#0d1020;color:#fff;font-family:system-ui,sans-serif}
@@ -32,12 +32,39 @@ button{font:inherit;color:#fff;border:0;border-radius:14px;cursor:pointer;backgr
 #top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px;pointer-events:none;text-shadow:0 2px 6px #000}
 #score{font-size:44px;font-weight:800;line-height:1}#info{font-size:14px;margin-top:4px}
 #pbtn{pointer-events:auto;height:44px}
+/* app-open intro: pure CSS/SVG, auto-hides even if JS fails */
+#intro{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;cursor:pointer;background:radial-gradient(ellipse at 50% 120%,#ff7a1855,transparent 55%),linear-gradient(180deg,#070a1c 0%,#141a3d 55%,#2a1245 100%);animation:introOut .6s ease 3.1s forwards}
+#intro.done{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s,visibility .45s}
+@keyframes introOut{to{opacity:0;visibility:hidden;pointer-events:none}}
+#intro .logo{width:min(46vw,220px);filter:drop-shadow(0 0 22px #ff5d8f88);animation:logoIn .9s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes logoIn{from{opacity:0;transform:scale(.4) rotate(-14deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+#intro h1{font-size:clamp(34px,9vw,64px);letter-spacing:1px;animation:in .7s .25s ease-out both}
+#intro .tag{font-weight:800;letter-spacing:3px;color:#ffd54a;animation:in .7s .45s ease-out both}
+#intro .heroes{width:min(88vw,460px);animation:in .8s .55s ease-out both}
+#intro .bar{width:min(70vw,320px);height:8px;border-radius:99px;background:#ffffff22;overflow:hidden}
+#intro .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffc233,#ff5d8f,#4cc9ff);animation:load 2.7s ease-out both}
+@keyframes load{from{width:0}to{width:100%}}
+#intro .skip{opacity:.65;font-size:13px}
+.brand-tag{font-weight:800;letter-spacing:3px;color:#ffd54a;font-size:13px;margin-top:-8px}
+.skin small{display:block;opacity:.72;font-weight:600;font-size:11px;margin-top:2px}
+@media(prefers-reduced-motion:reduce){#intro .logo,#intro h1,#intro .tag,#intro .heroes{animation:none}}
 #toast{position:fixed;left:10px;right:10px;bottom:24px;text-align:center;pointer-events:none;transition:opacity .3s;opacity:0;text-shadow:0 2px 6px #000;font-weight:700;z-index:5}
 </style></head><body>
 <canvas id="c"></canvas>
+<div id="intro" role="button" aria-label="Skip intro">
+<svg class="logo" viewBox="0 0 240 120" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#ffc233"/><stop offset=".5" stop-color="#ff5d8f"/><stop offset="1" stop-color="#4cc9ff"/></linearGradient></defs><path d="M70 88C38 88 22 72 22 60s16-28 48-28c34 0 66 56 100 56 32 0 48-16 48-28s-16-28-48-28c-34 0-66 56-100 56Z" fill="none" stroke="url(#lg)" stroke-width="17" stroke-linecap="round"/></svg>
+<h1>INFINITY ARCADE 3D</h1>
+<div class="tag">18 ENDLESS GAMES • ADULT EDITION</div>
+<svg class="heroes" viewBox="0 0 460 150" aria-hidden="true">
+<g><circle cx="90" cy="34" r="17" fill="#f2c79b"/><path d="M62 58h56l8 52H54Z" fill="#ffc233"/><path d="M64 108h20l-4 38H58Z M96 108h20l6 38H100Z" fill="#1b1f32"/><rect x="66" y="12" width="48" height="13" rx="6" fill="#111"/></g>
+<g><circle cx="230" cy="28" r="19" fill="#e8b48c"/><path d="M198 54h64l9 58h-82Z" fill="#ff5d8f"/><path d="M202 110h22l-4 38h-24Z M236 110h22l7 38h-24Z" fill="#1b1f32"/></g>
+<g><circle cx="370" cy="34" r="17" fill="#c98d64"/><path d="M342 58h56l8 52h-72Z" fill="#4cc9ff"/><path d="M344 108h20l-4 38h-22Z M376 108h20l6 38h-22Z" fill="#1b1f32"/><rect x="346" y="12" width="48" height="13" rx="6" fill="#111"/></g>
+</svg>
+<div class="bar"><i></i></div><div class="skip">Tap karke skip karo</div>
+</div>
 <div id="top" hidden><div><div id="score">0</div><div id="info"></div></div><button id="pbtn" aria-label="Pause">❚❚</button></div>
 <div id="menu" class="screen">
-<h1>∞ Infinity Arcade 3D</h1>
+<h1>∞ Infinity Arcade 3D</h1><div class="brand-tag">ADULT EDITION • RACING • FIGHTING • SURVIVAL • BRAIN</div>
 <div class="hero-banner">
   <img src="media/feature-graphic.jpg" alt="Infinity Arcade 3D">
   <div class="hero-actions">
@@ -49,7 +76,7 @@ button{font:inherit;color:#fff;border:0;border-radius:14px;cursor:pointer;backgr
 </div>
 <div>🪙 <span id="coins">0</span> coins • Infinity best: <span id="ibest">0</span></div>
 <button class="big" id="inf">▶ INFINITY RUN (saare games)</button>
-<div id="grid"></div><div>Skins</div><div id="skins"></div>
+<div id="grid"></div><div><b>Adult Heroes</b> — jacket skins chuno</div><div id="skins"></div>
 <div>Game Art &amp; Character Sheets</div>
 <div class="gallery">
   <button class="art-card" data-img="media/hero-characters.jpg"><img src="media/hero-characters.jpg" alt="Heroes"><span>Heroes Sheet</span></button>

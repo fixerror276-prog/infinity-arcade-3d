@@ -17,3 +17,7 @@ Before each new upload, raise `versionCode` in `android/app/build.gradle`.
 
 ## Local
     npm ci && npm run sync
+
+
+## Photo characters in game + AAA graphics
+Real adult photo heroes (Sunny/Mint/Rose/Sky/Violet/Snow) are cropped at runtime from `assets/media/hero-characters.jpg` and appear as the in-game characters (Lane Dash, Street Fighter, Arena Survivor, Island Survive, Road Hopper, Math Gate, and as the driver in racing), with a 3D rig fallback if the image fails. Graphics: ACES tone mapping, sRGB, PCFSoft shadows, PMREM environment reflections, UnrealBloom (High/Ultra), neon city, rain/dust weather, wet reflective roads, day/night sky shift, camera smoothing/FOV kick, engine/punch/coin/crash WebAudio SFX, and a Low/Medium/High/Ultra graphics setting with dynamic resolution. True ray tracing/GI/SSR/ragdoll/cloth/facial animation are not practical in this mobile three.js arcade; environment reflections + procedural animation are used instead.

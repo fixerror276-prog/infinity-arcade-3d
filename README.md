@@ -1,5 +1,5 @@
 # Infinity Arcade 3D
-Offline 3D arcade: 13 endless games + Infinity Run (three.js + Capacitor).
+Offline 3D arcade: 18 endless games (racing, fighting, survival, brain) with Jolt, Recast, Effekseer + Infinity Run (three.js + Capacitor).
 
 ## Test APK
 GitHub → Actions → "Android build" → latest run → Artifacts → `test-apk`. Unzip, install `app-debug.apk` on an Android phone.

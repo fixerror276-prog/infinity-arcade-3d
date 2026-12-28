@@ -10,6 +10,7 @@ const store={get(k,d){try{const v=localStorage.getItem('inf3d_'+k);return v===nu
 
 const renderer=new T.WebGLRenderer({canvas:$('c'),antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const camera=new T.PerspectiveCamera(60,1,.1,200);
 let scene, world;
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
@@ -20,7 +21,7 @@ const focus=new T.Vector3();
 let anims=[];
 const GEO={box:new RoundedBoxGeometry(1,1,1,2,.08),ball:new T.SphereGeometry(.5,18,14),cyl:new T.CylinderGeometry(.5,.5,1,24),cone:new T.ConeGeometry(.5,1,16),gem:new T.OctahedronGeometry(.5)};
 const MATS={};
-const mat=c=>MATS[c]||(MATS[c]=new T.MeshLambertMaterial({color:c}));
+const mat=c=>MATS[c]||(MATS[c]=new T.MeshStandardMaterial({color:c,roughness:.62,metalness:.14}));
 function mesh(kind,c,sx=1,sy=sx,sz=sx,x=0,y=0,z=0,parent=world){const m=new T.Mesh(GEO[kind]||kind,mat(c));m.scale.set(sx,sy,sz);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
 const group=(x=0,y=0,z=0,parent=world)=>{const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g};
 const focusHit=()=>G?.hit?.()||focus;
@@ -35,30 +36,68 @@ const SKINS=[['Sunny',0xffc233,0],['Mint',0x2ee6a6,50],['Rose',0xff5d8f,120],['S
 let coins=store.get('coins',0), owned=store.get('owned',[0]), skin=store.get('skin',0);
 const hero=()=>SKINS[skin][1];
 
-// ---------- particles ----------
+// ---------- VoxelTools-style voxel shatter + Jolt Physics ----------
 let parts=[];
-function burst(p,c,n=14){if(n>=14)for(let i=0;i<10;i++){const m=mesh('box',c,.28);m.position.copy(p);m.position.y+=.2;if(!physics.add(m,.28,.28,.28,R(-5,5),R(3,9),R(-5,5))){world.remove(m);break}}
-  for(let i=0;i<n;i++){const m=mesh('box',c,.18);m.position.copy(p);parts.push({m,v:new T.Vector3(R(-4,4),R(1,7),R(-4,4)),t:.7})}}
+function burst(p,c,n=14){const cols=[c,0xffc233,0xffffff];
+  if(n>=14)for(let i=0;i<14;i++){const s=R(.18,.34),m=mesh('box',cols[i%3],s);m.position.set(p.x+R(-.3,.3),p.y+R(.1,.6),p.z+R(-.3,.3));if(!physics.add(m,s,s,s,R(-6,6),R(4,10),R(-6,6))){world.remove(m);break}}
+  for(let i=0;i<n;i++){const m=mesh('box',cols[i%3],.16);m.position.copy(p);parts.push({m,v:new T.Vector3(R(-4.5,4.5),R(2,8),R(-4.5,4.5)),t:.75})}}
 let shake=0;
 
-// ---------- scenery & animation ----------
+// ---------- Terrain3D-style heightmap & UniRig-style skeletal character ----------
 function sky(c){const k=document.createElement('canvas');k.width=2;k.height=256;const x=k.getContext('2d'),g=x.createLinearGradient(0,0,0,256),b=new T.Color(c);
   g.addColorStop(0,'#'+b.clone().multiplyScalar(.45).getHexString());g.addColorStop(.6,'#'+b.getHexString());g.addColorStop(1,'#'+b.clone().lerp(new T.Color(0xffc9a8),.35).getHexString());
   x.fillStyle=g;x.fillRect(0,0,2,256);const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;return t}
-// trees and buildings on both sides of a road, scrolling toward the camera
-function roadside(edge,speedOf){const all=[];for(let i=0;i<18;i++)for(const side of[-1,1]){const g=group(side*(edge+R(.8,3)),0,6-i*5+R(-1,1));
-      if(Math.random()<.6){mesh('cyl',0x8d5524,.35,1.2,.35,0,.6,0,g);mesh('cone',0x2ecc71,1.8,1.8,1.8,0,2,0,g);mesh('cone',0x55e08a,1.3,1.4,1.3,0,2.9,0,g)}
-      else{const h=R(2,6);mesh('box',[0x6c5ce7,0xfd9644,0x45aaf2,0xfc5c65][RI(4)],2,h,2,side*1.2,h/2,0,g);for(let y=1;y<h-.4;y+=1.1)mesh('box',0xfff3b0,.05,.45,.45,side*.18,y,0,g)}
+// procedural 3D terrain hills outside the playable road/arena
+function terrain3d(edge,w=70,d=120,colA=0x1e5631,colB=0x2e7d32){
+  const g=new T.PlaneGeometry(w,d,28,28);g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position,cols=new Float32Array(pos.count*3),c1=new T.Color(colA),c2=new T.Color(colB),tmp=new T.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i)-45,ax=Math.abs(x);
+    const k=clamp((ax-edge)/8,0,1);
+    const h=k*(Math.sin(x*.22)*Math.cos(z*.18)*2.6+Math.sin(x*.5+z*.3)*.9+1.1);
+    pos.setY(i,h-.32);pos.setZ(i,z);
+    tmp.copy(c1).lerp(c2,clamp(h/4,0,1));cols[i*3]=tmp.r;cols[i*3+1]=tmp.g;cols[i*3+2]=tmp.b;
+  }
+  g.setAttribute('color',new T.BufferAttribute(cols,3));g.computeVertexNormals();
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:.05}));
+  m.receiveShadow=true;world.add(m);return m;
+}
+// trees, neon streetlamps, and cyber buildings scrolling toward the camera
+function roadside(edge,speedOf){terrain3d(edge+1.5);const all=[];for(let i=0;i<18;i++)for(const side of[-1,1]){const g=group(side*(edge+R(.8,3)),0,6-i*5+R(-1,1));
+      if(Math.random()<.55){mesh('cyl',0x8d5524,.35,1.2,.35,0,.6,0,g);mesh('cone',0x2ecc71,1.8,1.8,1.8,0,2,0,g);mesh('cone',0x55e08a,1.3,1.4,1.3,0,2.9,0,g)}
+      else{const h=R(2.5,6.5);mesh('box',[0x6c5ce7,0xfd9644,0x45aaf2,0xfc5c65][RI(4)],2,h,2,side*1.2,h/2,0,g);for(let y=1;y<h-.4;y+=1.1)mesh('box',0xfff3b0,.05,.45,.45,side*.18,y,0,g)}
+      if(i%3===0){mesh('cyl',0x2c3e50,.1,2.6,.1,-side*.4,1.3,0,g);mesh('box',0x4cc9ff,.35,.1,.18,-side*.25,2.6,0,g)}
       all.push(g)}
   anims.push(dt=>{for(const g of all){g.position.z+=speedOf()*dt;if(g.position.z>10)g.position.z-=90}})}
 // soft floating shapes in the distance
 function floaters(c,n=22,follow=false){const g=group();const list=[];for(let i=0;i<n;i++){const m=mesh(i%2?'gem':'ball',c,R(.3,1.1),R(.3,1.1),R(.3,1.1),R(-22,22),R(-6,18),R(-34,-18),g);m.castShadow=m.receiveShadow=false;list.push({m,p:R(0,6),y:m.position.y})}
   anims.push((dt,t)=>{if(follow)g.position.set(focus.x,focus.y,focus.z);for(const o of list){o.m.rotation.y+=dt*.5;o.m.position.y=o.y+Math.sin(t+o.p)*.8}})}
-// little character with swinging arms and legs
-function runner(c){const g=group();const body=group(0,0,0,g);mesh('box',c,.8,.8,.5,0,1.05,0,body);mesh('ball',0xffe0bd,.62,.62,.62,0,1.75,0,body);mesh('box',0x2d3436,.66,.2,.66,0,2.02,0,body);
-  const limb=(x,y,col,w)=>{const j=group(x,y,0,body);mesh('box',col,w,.65,w,0,-.3,0,j);return j};
-  const legs=[limb(-.2,.68,0x2d3436,.27),limb(.2,.68,0x2d3436,.27)],arms=[limb(-.52,1.4,c,.2),limb(.52,1.4,c,.2)];
-  g.run=(t,air)=>{const a=air?.9:Math.sin(t*14)*.9;legs[0].rotation.x=a;legs[1].rotation.x=-a;arms[0].rotation.x=air?-2.6:-a;arms[1].rotation.x=air?-2.6:a;body.position.y=air?0:Math.abs(Math.cos(t*14))*.09};return g}
+// articulated skeletal hero rig (UniRig-inspired joints: hip, torso, head, upper/lower limbs)
+function runner(c){
+  const g=group(),hip=group(0,.82,0,g),torso=group(0,0,0,hip);
+  mesh('box',0x1b1f32,.72,.28,.44,0,.02,0,hip);
+  mesh('box',c,.78,.72,.48,0,.44,0,torso);
+  mesh('box',0x1b1f32,.36,.52,.52,0,.44,0,torso);
+  mesh('box',0x2d3436,.42,.48,.22,0,.46,-.26,torso);
+  const head=group(0,.9,0,torso);
+  mesh('ball',0xffe0bd,.54,.58,.54,0,.2,0,head);
+  mesh('box',0x111111,.46,.14,.14,0,.24,.23,head);
+  mesh('box',0x1f2438,.58,.18,.62,0,.44,.04,head);
+  const seg=(x,y,col,w,h,parent)=>{const j=group(x,y,0,parent);mesh('box',col,w,h,w,0,-h/2,0,j);return j};
+  const arm=(x)=>{const sh=seg(x,.74,c,.21,.4,torso),el=seg(0,-.4,0x1f2438,.18,.38,sh);mesh('box',0x111111,.22,.14,.22,0,-.4,0,el);return{sh,el}};
+  const leg=(x)=>{const hp=seg(x,-.06,0x1f2438,.26,.42,hip),kn=seg(0,-.42,0x2d3436,.22,.4,hp);mesh('box',c,.26,.16,.36,0,-.4,.06,kn);return{hp,kn}};
+  const la=arm(-.52),ra=arm(.52),ll=leg(-.2),rl=leg(.2);
+  g.run=(t,air)=>{
+    const s=Math.sin(t*14),a=air?.85:s*.95;
+    ll.hp.rotation.x=a;rl.hp.rotation.x=-a;
+    ll.kn.rotation.x=air?.7:Math.max(0,-s)*1.1;rl.kn.rotation.x=air?.7:Math.max(0,s)*1.1;
+    la.sh.rotation.x=air?-2.4:-a*.85;ra.sh.rotation.x=air?-2.4:a*.85;
+    la.el.rotation.x=-.6;ra.el.rotation.x=-.6;
+    torso.rotation.x=air?.12:.18;torso.rotation.y=air?0:s*.12;
+    hip.position.y=air?.86:.82+Math.abs(Math.cos(t*14))*.08;
+  };
+  return g;
+}
 
 // ---------- state ----------
 let G=null, cur=null, score=0, alive=false, paused=false, run=null, overAt=0;
@@ -425,6 +464,10 @@ const pause=v=>{if(!G||!alive)return;paused=v;show(v?'pause':null)};
 $('inf').onclick=infinity;$('again').onclick=again;$('pbtn').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
 $('home').onclick=$('home2').onclick=menu;
 $('mute').onclick=()=>{muted=!muted;store.set('mute',muted);menu()};
+const closeMedia=()=>{const v=$('mvid');v.pause();v.removeAttribute('src');v.load();v.hidden=true;$('mimg').hidden=true;$('mediaModal').hidden=true};
+$('mclose').onclick=closeMedia;$('mediaModal').onclick=e=>{if(e.target===$('mediaModal'))closeMedia()};
+document.querySelectorAll('[data-vid]').forEach(b=>b.onclick=()=>{const v=$('mvid');$('mimg').hidden=true;v.hidden=false;v.src=b.dataset.vid;$('mediaModal').hidden=false;v.play().catch(()=>{})});
+document.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>{$('mvid').hidden=true;const im=$('mimg');im.src=b.dataset.img;im.hidden=false;$('mediaModal').hidden=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 
 // ---------- input ----------

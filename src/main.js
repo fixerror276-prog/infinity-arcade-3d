@@ -96,6 +96,16 @@ function runner(c){
     torso.rotation.x=air?.12:.18;torso.rotation.y=air?0:s*.12;
     hip.position.y=air?.86:.82+Math.abs(Math.cos(t*14))*.08;
   };
+  g.pose=(mode,t=0)=>{
+    const b=Math.sin(t*6)*.06;
+    ll.hp.rotation.x=-.18;rl.hp.rotation.x=.22;ll.kn.rotation.x=.28;rl.kn.rotation.x=.28;
+    hip.position.y=.78+Math.abs(b)*.4;torso.rotation.x=.08;torso.rotation.y=0;
+    la.sh.rotation.x=-1.1+b;ra.sh.rotation.x=-1.1-b;la.el.rotation.x=-1.3;ra.el.rotation.x=-1.3;
+    if(mode==='punch'){torso.rotation.y=-.45;torso.rotation.x=.22;ra.sh.rotation.x=-1.65;ra.el.rotation.x=-.1;la.sh.rotation.x=-1.4;la.el.rotation.x=-1.7}
+    else if(mode==='block'){hip.position.y=.68;torso.rotation.x=.2;la.sh.rotation.x=-1.7;ra.sh.rotation.x=-1.7;la.el.rotation.x=-1.9;ra.el.rotation.x=-1.9}
+    else if(mode==='dodge'){torso.rotation.x=-.28;torso.rotation.y=.35;hip.position.y=.72}
+    else if(mode==='stun'){torso.rotation.x=-.35;la.sh.rotation.x=-.5;ra.sh.rotation.x=-.5;la.el.rotation.x=-.3;ra.el.rotation.x=-.3}
+  };
   return g;
 }
 
@@ -310,7 +320,7 @@ game('pin','Pin Spin','📌',0x4a1525,'Tap se pin maaro, doosri pin se mat takra
 // 12. Arena survivor
 game('arena','Arena Survivor','⚔️',0x1b2a1b,'Finger drag / arrows se bhago; hero khud shoot karta hai',15,()=>{
   cam(0,17,10,0,0,0);mesh('box',0x3b5d3b,18,.4,18,0,-.2,0);
-  const p=mesh('box',hero(),.9,.9,.9,0,.45,0);let foes=[],shots=[],tx=0,tz=0,k={x:0,z:0},cool=0,sp=0,t=0;
+  const p=runner(hero());p.scale.setScalar(.7);let foes=[],shots=[],tx=0,tz=0,k={x:0,z:0},cool=0,sp=0,t=0;
   const walls=[{x:-4,z:-3,w:4,d:.8},{x:4,z:3,w:4,d:.8},{x:3.5,z:-4,w:.8,d:3.5},{x:-3.5,z:4,w:.8,d:3.5}];
   for(const w of walls){mesh('box',0x8d9db6,w.w,1.2,w.d,w.x,.6,w.z);physics.solid(w.x,.6,w.z,w.w,1.2,w.d)}
   physics.solid(0,-.5,0,18,1,18);
@@ -318,7 +328,8 @@ game('arena','Arena Survivor','⚔️',0x1b2a1b,'Finger drag / arrows se bhago; 
   return{hit:()=>p.position,dispose(){nav?.destroy()},move(dx,dy){tx+=dx*.035;tz+=dy*.035},keyAxis(x,z){k={x,z}},
   update(dt){t+=dt;tx=clamp(tx+k.x*7*dt,-8.5,8.5);tz=clamp(tz+k.z*7*dt,-8.5,8.5);
     const d=Math.hypot(tx-p.position.x,tz-p.position.z),m=Math.min(d,8*dt);if(d>.01){const nx=p.position.x+(tx-p.position.x)/d*m,nz=p.position.z+(tz-p.position.z)/d*m;if(!inWall(nx,p.position.z,.45))p.position.x=nx;if(!inWall(p.position.x,nz,.45))p.position.z=nz;
-      if(inWall(tx,tz,.45)){tx=p.position.x;tz=p.position.z}}
+      p.rotation.y=Math.atan2(tx-p.position.x,tz-p.position.z);p.run(t,false);
+      if(inWall(tx,tz,.45)){tx=p.position.x;tz=p.position.z}}else p.pose('idle',t);
     sp-=dt;if(sp<=0){sp=Math.max(.3,1.3-t*.015);const a=R(0,6.28);const f=mesh('ball',0xe84393,1,1,1,Math.cos(a)*12,.6,Math.sin(a)*12);for(const x of[-.22,.22]){mesh('ball',0xffffff,.28,.28,.28,x,.12,.42,f);mesh('cone',0x6c1d45,.22,.4,.22,x*1.4,.55,0,f)}foes.push(f)}
     cool-=dt;if(cool<=0&&foes.length){cool=Math.max(.22,.55-t*.004);const f=foes.reduce((a,b)=>a.position.distanceTo(p.position)<b.position.distanceTo(p.position)?a:b);
       const v=f.position.clone().sub(p.position).setY(0).normalize().multiplyScalar(18);const m=mesh('ball',0xfff200,.35);m.position.copy(p.position);shots.push({m,v,t:1.2})}
@@ -379,11 +390,11 @@ game('fight','Street Fighter Arena','🥊',0x641e16,'Tap = punch, neeche swipe /
   update(dt){t+=dt;mine-=dt;block-=dt;dodge-=dt;stun-=dt;his-=dt;
     if(warn>0){warn-=dt;if(warn<=0){his=.28;if(dodge<=0){hp-=block>0?.25:1.25;shake=.2;beep(block>0?700:90,.15,'sawtooth');fx.play('Blow1',{x:-1.1,y:1.5,z:0},.5);bars();if(hp<=0){burst(me.position,hero());me.visible=false;api.die()}}wait=Math.max(.45,1.3-score*.09)*R(.7,1.5)}}
     else{wait-=dt;if(wait<=0)warn=Math.max(.34,.7-score*.04)}
-    mark.visible=warn>0;me.run(0,false);foe.run(0,false);
+    mark.visible=warn>0;
     me.position.x=-1.1+(mine>0?.6:0)-(dodge>0?.9:0);foe.position.x=1.1-(his>0?.6:0)+(stun>0?.2:0);
-    me.position.y=Math.abs(Math.sin(t*5))*.08;foe.position.y=Math.abs(Math.cos(t*5))*.08;
-    me.rotation.z=block>0?.25:0;foe.rotation.z=warn>0?-.2:0;
-    me.children[0].children[5].rotation.x=mine>0||block>0?-1.6:-.5;foe.children[0].children[5].rotation.x=his>0?-1.6:-.5}}});
+    me.pose(mine>0?'punch':block>0?'block':dodge>0?'dodge':'idle',t);
+    foe.pose(his>0?'punch':stun>0?'stun':warn>0?'dodge':'idle',t+1.5);
+    me.rotation.z=block>0?.2:0;foe.rotation.z=warn>0?-.18:0}}});
 
 // 16. Survival: falling floor
 game('survive','Island Survive','🌋',0x3a0d0d,'Drag / arrows se bhago. Laal tile girne wali hai!',15,()=>{
